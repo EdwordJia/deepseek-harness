@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for 2026-11-13-qa-visualization-and-retire-manual-audit-table.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/feature/2026-11-13-qa-visualization-and-retire-manual-audit-table.md
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement:
+  en: f28c98729f68b912
+  zh: 78c50e112103afe5
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/decision-1-process-visualization-uses-option-a-compose-existing-plugins:
+  en: cc7927b700a9b7a5
+  zh: 4a0ba32b023b54f9
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/decision-2-primary-effort-goes-to-retiring-the-manual-audit-table:
+  en: a0bcb75d159e144a
+  zh: 9f34eeee4680c87d
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/decision-3-structured-extraction-via-the-materials-channel-the-normal-route-when-platforms-are-unusable:
+  en: d977bad1c41d3c77
+  zh: 0a6dbc58c02982b7
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/key-facts-and-field-source-mapping:
+  en: 48d1bb960be2e582
+  zh: 8b4e6ee52f3afb88
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/battle-plan-five-steps:
+  en: 58e3730f38bfa350
+  zh: 449a3a507916af0e
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/alternatives-considered:
+  en: f473fc00439ad9fd
+  zh: f4f7cb55006c89d7
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/acceptance-criteria:
+  en: 6ce31c3c3e9ee919
+  zh: 0643827b8a4ebfb1
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/risks:
+  en: 21e8aee1568534f7
+  zh: 200e17277ed0dccd
+/agent-note-document-qa-visualization-choice-and-manual-audit-table-retirement/related:
+  en: 8237fd883a3348e9
+  zh: 3786fd2f871e1e07
