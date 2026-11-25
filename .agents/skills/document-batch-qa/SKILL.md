@@ -74,6 +74,10 @@ description: 执行租赁诉讼文书批量生成后的 QA 闭环：调用文书
   python scripts/wholecase_extract.py <案件目录> -o case_data.json [--keep-transcript]
   python scripts/wholecase_extract.py <案件目录> --organize-only   # 仅 PDF转图+同名去重
   ```
+- `scripts/material_organizer.py`：**资料归置器**——乱材料（zip/目录）→ 按案归档的干净目录（聚类/去重/转正/lint + meta.json）。
+  ```bash
+  python scripts/material_organizer.py <zip或目录> --out <输出根>
+  ```
 - `scripts/acceptance_gate.py`：**验收裁判（确定性）**——按硬门对 case_data 判 🟢/🟡/🔴，纯规则不调大模型。
   ```bash
   python scripts/acceptance_gate.py case_data.json --case-dir <案件目录> [--no-agreement]
