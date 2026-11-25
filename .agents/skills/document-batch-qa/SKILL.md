@@ -69,7 +69,16 @@ description: 执行租赁诉讼文书批量生成后的 QA 闭环：调用文书
 ## 资源
 
 - `scripts/document_batch_qa.py`：启动、轮询、下载、ZIP/DOCX/XLSX 审计和摘要生成。
+- `scripts/wholecase_extract.py`：**整案上下文抽取**——一个案件目录 → `case_data` JSON（每字段带 sources/confidence/conflict）。两段式：千帆 OCR 分块转写（≤16 图/请求）+ 抽取模型。Key 读 `~/.dsh/qianfan.token`。
+  ```bash
+  python scripts/wholecase_extract.py <案件目录> -o case_data.json [--keep-transcript]
+  python scripts/wholecase_extract.py <案件目录> --organize-only   # 仅 PDF转图+同名去重
+  ```
 - `references/api.md`：DSH 调用的 API、状态字段和人工表映射口径。
+- `references/acceptance-spec.md`：验收数据结构（硬门 1-10，裁判依据）。
+- `references/process-flow.md`：端到端流程（清洗→抽取→裁判→自修正→🟢🟡🔴 三出口）。
+- `references/field-source-mapping.md`：85 字段六类来源映射。
+- `references/customer-voice/`：客户原话证据库（724 条，field-evidence.md 为追溯依据）。
 
 ## 输出约定
 
