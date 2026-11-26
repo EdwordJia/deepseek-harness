@@ -7,6 +7,24 @@ description: 执行租赁诉讼文书批量生成后的 QA 闭环：调用文书
 
 把批量文书处理成“可审计、可复核、可交付”的流水线。先以人工案件信息表和金额修正表建立权威口径，再生成或读取批次；QA 未通过的案件仍保留可审阅成稿，但不得冒充正式交付件。
 
+## 会话内生成与修正（dsh 会话模式）
+
+在 dsh 会话里，用户给出案件材料（目录或 zip），agent 按此流程生成并允许追问修正：
+
+1. **生成**：`python scripts/run_case.py <材料目录或zip> --out <输出目录>`
+   - zip：先归置成多案，再逐案抽取；目录：直接整案抽取
+   - 产出 `case_data.json`（每字段带出处）、`verdict.json`（🟢🟡🔴 + 未过项）、`summary.json`
+2. **呈现**：用 `present` 交付 `summary.json` 与判定；会话里用表格展示字段值、判定色、待复核项（🟡 出稿可审阅，🔴 拦截）。**生成 ≠ 正式交付**。
+3. **修正**：用户指出问题（如"金额不对""被告名错了"）→ agent 编辑 `case_data.json` 中对应字段 → 只重跑裁判与分流（**不必重新抽取**）：
+   ```bash
+   python scripts/acceptance_gate.py <case_data.json> --case-dir <案件目录>
+   python scripts/dispatch.py <case_data.json> --out <输出根> --case-dir <案件目录>
+   ```
+   重新 `present` 新判定。直到用户认可。
+4. **合格出文书**：🟢/🟡 后，按下方"启动或接续批次"调后端生成 docx（preview→confirm）。
+
+原则：一次生成不可能全对，**修正发生在会话里**——用户指哪改哪，agent 改数据再判再生成，裁判始终是不可变的底线。
+
 ## 工作流
 
 1. **确认输入和口径**
