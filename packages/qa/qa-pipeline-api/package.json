@@ -1,0 +1,22 @@
+{
+  "name": "@deepseek-ai/dsh-qa-pipeline-api",
+  "description": "QA pipeline results HTTP endpoint (/qa-pipeline-api/index) for the sidebar panel",
+  "version": "0.2.2-rc.1",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "watch": "tsc -b --watch"
+  },
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~"
+  }
+}

@@ -83,6 +83,12 @@
       name: '@deepseek-ai/dsh-client-ui-context-menu'
     - id: ui-open-in-app
       name: '@deepseek-ai/dsh-client-ui-open-in-app'
+    - id: ui-qa-pipeline
+      name: '@deepseek-ai/dsh-client-ui-qa-pipeline'
+    - id: qa-pipeline-api
+      name: '@deepseek-ai/dsh-qa-pipeline-api'
+      config:
+        dataDir: /home/devbox/project/deepseek-harness/.qa-pipeline
 
     - id: workspace
       name: '@deepseek-ai/dsh-workspace'

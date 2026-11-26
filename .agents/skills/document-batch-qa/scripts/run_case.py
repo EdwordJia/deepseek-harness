@@ -51,7 +51,7 @@ def _from_case_data(path: Path, out_root: Path, loop: bool, max_rounds: int) -> 
         verdict = result["verdict"]
     else:
         verdict = evaluate(data)
-    d = dispatch(path, out_root)
+    d = dispatch(path, out_root / "dispatch")
     return [_summary(case, verdict, d["dir"], data.get("fields", {}))]
 
 
@@ -122,6 +122,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     (out / "summary.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 供 dsh 侧栏 QA 面板读取的索引（/qa-pipeline-api/index）
+    from qa_index import build_index
+    (out / "qa_index.json").write_text(
+        json.dumps(build_index(out / "dispatch"), ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(rows, ensure_ascii=False, indent=2))
     print(f"\n汇总: {out / 'summary.json'}", file=sys.stderr)
     return 0
