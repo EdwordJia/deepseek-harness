@@ -102,15 +102,17 @@ async function aggregate(dataDir: string) {
   return summarize(await scanDispatch(join(dataDir, 'dispatch')))
 }
 
-type Handler = (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, url: URL) => Promise<void>
+type Handler = (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, url?: URL) => Promise<void>
 
 export function apply(ctx: {
   effect: (fn: () => () => void, label?: string) => void
   webServer: { register: (entry: { kind: 'prefix'; path: string; handler: Handler }) => () => void }
 }, config: QaPluginConfig = {}): void {
   const dataDir = (config.dataDir || join(process.cwd(), '.qa-pipeline')).replace(/\/$/, '')
-  const handler: Handler = async (_req, res, url) => {
-    if (!url.pathname.startsWith(`${PREFIX}/index`)) {
+  const handler: Handler = async (req, res, url) => {
+    // webserver 不同版本对 handler 的调用签名不一（(req,res) 或 (req,res,url)），统一从 req.url 取路径
+    const pathname = url ? url.pathname : new URL(req.url ?? '/', 'http://x').pathname
+    if (!pathname.startsWith(`${PREFIX}/index`)) {
       res.statusCode = 404
       res.end('not found')
       return
