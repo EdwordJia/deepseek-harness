@@ -68,6 +68,11 @@ description: 执行租赁诉讼文书批量生成后的 QA 闭环：调用文书
 
 ## 资源
 
+- `scripts/run_case.py`：**一条命令体验**——`<case_data.json>` 只跑裁判+分流（秒出、不调 API）；`<案件目录>` 抽取+裁判+分流；`<材料.zip>` 归置多案后逐案跑。
+  ```bash
+  python scripts/run_case.py <输入> --out <输出目录> [--loop]
+  ```
+
 - `scripts/document_batch_qa.py`：启动、轮询、下载、ZIP/DOCX/XLSX 审计和摘要生成。
 - `scripts/wholecase_extract.py`：**整案上下文抽取**——一个案件目录 → `case_data` JSON（每字段带 sources/confidence/conflict）。两段式：千帆 OCR 分块转写（≤16 图/请求）+ 抽取模型。Key 读 `~/.dsh/qianfan.token`。
   ```bash
