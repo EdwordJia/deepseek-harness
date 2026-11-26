@@ -88,6 +88,10 @@ description: 执行租赁诉讼文书批量生成后的 QA 闭环：调用文书
   python scripts/dispatch.py case_data.json --out <输出根> [--case-dir <案件目录>] [--no-agreement]
   ```
 - `references/api.md`：DSH 调用的 API、状态字段和人工表映射口径。
+- `scripts/pipeline_loop.py`：**验收驱动自修正闭环**（Ralph 语义 + 裁判当完成判据）——🟢/🟡 完成、🔴 可解重试、缺料/身份/冲突→升级人工、超轮次→budget-limited。
+  ```bash
+  python scripts/pipeline_loop.py <案件目录> [--max-rounds 3] [--out <输出根>]
+  ```
 - `references/acceptance-spec.md`：验收数据结构（硬门 1-10，裁判依据）。
 - `references/process-flow.md`：端到端流程（清洗→抽取→裁判→自修正→🟢🟡🔴 三出口）。
 - `references/field-source-mapping.md`：85 字段六类来源映射。

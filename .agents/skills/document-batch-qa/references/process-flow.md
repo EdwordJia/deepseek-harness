@@ -84,6 +84,16 @@ Status: draft — 本规格定义一个案件从材料到立案的端到端流�
 - 批量按平台分组跑，每案独立走上述流程；单案失败不中断整批。
 - 可视化（决策一方案 A）：`ui-workflow-run` 渲染每轮自修正节点 + 收敛面板（blocker 逐轮递减）；🟢/🟡/🔴 分流与签核走 `present` 交付卡片。
 
+## 五·补、Ralph 接入（本地已实现 / dsh 原生待启用）
+
+- **本地循环**：`scripts/pipeline_loop.py` —— Ralph 语义的本地实现（不可变目标=该案 case_data 通过裁判；有界轮次；预算；终态 complete/blocked/budget-limited）。**裁判是完成判据**：🟢/🟡 即合法终态；🔴 策略可解→重试，非策略可解（G6/G8/G9）→blocked，轮次耗尽→budget-limited。真实案验证：1 轮得 🟡 完成、不重试。
+- **dsh 原生 Ralph（多智能体扩展）接入步骤**：
+  1. web profile 的 `package.json` 加 `@deepseek-ai/dsh-experimental-ralph-bundle` 到 dependencies 与 `dsh.profile.bundles`，`pnpm install`；
+  2. 重启 `dsh web`（**会中断当前界面**）；
+  3. 会话中让 agent 以"目标=该案 case_data 通过裁判"调用 ralph；
+  4. **每轮结束必须调用 `acceptance_gate`**：裁判不 🟢/🟡 不得判 complete（Ralph 自报不算数）。
+- 当前 profile **未装该 bundle**（`~/.dsh/profiles/web/node_modules` 无 ralph），启用需上述步骤并重启。
+
 ## 六、待确认清单（转正式前必须客户拍板）
 
 1. 分支 A 分级：姓名表述不一致→🟡、证号实质不匹配→🔴，是否认可？
