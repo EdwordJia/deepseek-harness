@@ -58,6 +58,14 @@ def id_checksum_ok(id_number: str | None) -> bool:
     return text[17] == codes[total % 11]
 
 
+def mask_sensitive(value) -> str:
+    """身份证/手机号脱敏（报告层用）。先长后短，避免身份证被当手机号截断。"""
+    text = str(value or "")
+    text = re.sub(r"(\d{4})\d{6,}(\d{4})", r"\1******\2", text)  # 18 位身份证
+    text = re.sub(r"(1\d{2})\d{4}(\d{4})", r"\1****\2", text)    # 11 位手机
+    return text
+
+
 def looks_like_clause(court: str | None) -> bool:
     """管辖字段是多选一条款（非具体法院）→ 需人工确认具体法院。"""
     if not court:
@@ -178,6 +186,30 @@ def gate_conflicts(case_data: dict) -> tuple[str, str]:
     return ("pass", "无未决冲突")
 
 
+def gate_overdue_days(case_data: dict, today: date) -> tuple[str, str]:
+    """逾期天数按文书生成日重算（b947/7fc7）。"""
+    overdue = _date(field(case_data, "overdue_date").get("value"))
+    if overdue is None:
+        return ("warn", "缺逾期日期，无法重算逾期天数")
+    days = (today - overdue).days
+    if days < 0:
+        return ("fail", f"逾期日期晚于今天（{overdue}）")
+    recorded = _num(field(case_data, "overdue_days").get("value"))
+    if recorded is not None and int(recorded) != days:
+        return ("warn", f"逾期天数记录 {int(recorded)} ≠ 按生成日重算 {days}")
+    return ("pass", f"逾期天数重算={days} 天")
+
+
+def duplicate_order_ids(case_datas: list[dict]) -> dict[str, list[int]]:
+    """跨案主键检查：同一订单号出现在多案（b947 重复=blocker）。"""
+    seen: dict[str, list[int]] = {}
+    for index, data in enumerate(case_datas):
+        oid = str(field(data, "order_id").get("value") or "").strip().upper()
+        if oid:
+            seen.setdefault(oid, []).append(index)
+    return {oid: idxs for oid, idxs in seen.items() if len(idxs) > 1}
+
+
 GATES = [
     ("G1", "必填字段齐", lambda d, c, n, t: gate_required(d)),
     ("G2", "每字段有出处", lambda d, c, n, t: gate_sources(d)),
@@ -188,6 +220,7 @@ GATES = [
     ("G7", "管辖有据", lambda d, c, n, t: gate_court(d)),
     ("G8", "缺料拦截", lambda d, c, n, t: gate_materials(c, n)),
     ("G9", "冲突已裁决", lambda d, c, n, t: gate_conflicts(d)),
+    ("G10", "逾期天数重算", lambda d, c, n, t: gate_overdue_days(d, t)),
 ]
 
 
@@ -202,7 +235,10 @@ def evaluate(case_data: dict, case_dir: Path | None = None, no_agreement: bool =
     fails = [r for r in results if r["status"] == "fail"]
     warns = [r for r in results if r["status"] == "warn"]
     exit_code = "red" if fails else ("yellow" if warns else "green")
-    return {"exit": exit_code, "blockers": len(fails), "reviews": len(warns), "gates": results}
+    masked = {"phone": mask_sensitive(field(case_data, "phone").get("value")),
+              "id_number": mask_sensitive(field(case_data, "id_number").get("value"))}
+    return {"exit": exit_code, "blockers": len(fails), "reviews": len(warns),
+            "gates": results, "masked": masked}
 
 
 def main(argv: list[str] | None = None) -> int:

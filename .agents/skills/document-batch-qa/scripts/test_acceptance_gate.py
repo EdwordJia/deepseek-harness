@@ -131,5 +131,54 @@ class VerdictTest(unittest.TestCase):
         self.assertIn("G9", [r["gate"] for r in result["gates"] if r["status"] == "fail"])
 
 
+class MaskTest(unittest.TestCase):
+    def test_mask_id_and_phone(self):
+        self.assertEqual(g.mask_sensitive("440881200503294857"), "4408******4857")
+        self.assertEqual(g.mask_sensitive("19925295644"), "199****5644")
+
+    def test_verdict_contains_masked(self):
+        data = base_case()
+        data["fields"]["phone"] = field("19925295644")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "租赁协议.png").write_bytes(b"x")
+            (d / "身份证.png").write_bytes(b"x")
+            result = g.evaluate(data, case_dir=d, today=date(2026, 11, 25))
+            self.assertEqual(result["masked"]["phone"], "199****5644")
+            self.assertIn("******", result["masked"]["id_number"])
+
+
+class OverdueDaysTest(unittest.TestCase):
+    def test_computed_pass(self):
+        status, reason = g.gate_overdue_days(base_case(), date(2026, 11, 25))
+        self.assertEqual(status, "pass", reason)
+
+    def test_recorded_mismatch_warn(self):
+        data = base_case()
+        data["fields"]["overdue_days"] = field("5")
+        status, _ = g.gate_overdue_days(data, date(2026, 11, 25))
+        self.assertEqual(status, "warn")
+
+    def test_future_overdue_fail(self):
+        data = base_case()
+        data["fields"]["overdue_date"] = field("2027-01-01")
+        status, _ = g.gate_overdue_days(data, date(2026, 11, 25))
+        self.assertEqual(status, "fail")
+
+
+class DuplicateOrderTest(unittest.TestCase):
+    def test_detects_duplicate_across_cases(self):
+        a, b = base_case(), base_case()
+        b["case"] = "另一案"
+        dups = g.duplicate_order_ids([a, b])
+        self.assertEqual(dups, {"SA2401250061279900": [0, 1]})
+
+    def test_no_duplicate(self):
+        a = base_case()
+        b = base_case()
+        b["fields"]["order_id"] = field("ME1234567890123")
+        self.assertEqual(g.duplicate_order_ids([a, b]), {})
+
+
 if __name__ == "__main__":
     unittest.main()
