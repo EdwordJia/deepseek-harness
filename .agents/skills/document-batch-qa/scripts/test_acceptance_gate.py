@@ -123,12 +123,21 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(result["exit"], "yellow")
 
     def test_red_unresolved_conflict(self):
+        # 用不可推导字段（姓名）测"冲突未取值=红"；剩余本金可被规则推导，不算未决
         data = base_case()
-        data["fields"]["remaining_principal"]["conflict"] = "两个来源不一致"
-        data["fields"]["remaining_principal"]["value"] = None
+        data["fields"]["name"]["conflict"] = "两个来源不一致"
+        data["fields"]["name"]["value"] = None
         result = self.run_eval(data)
         self.assertEqual(result["exit"], "red")
         self.assertIn("G9", [r["gate"] for r in result["gates"] if r["status"] == "fail"])
+
+    def test_derived_remaining_not_blocker(self):
+        # 无人工表：剩余本金缺失但总租金/已付在 → 规则推导，不报红
+        data = base_case()
+        data["fields"]["remaining_principal"]["value"] = None
+        result = self.run_eval(data)
+        self.assertIn("remaining_principal", result["derived"])
+        self.assertNotIn("G1", [r["gate"] for r in result["gates"] if r["status"] == "fail"])
 
 
 class MaskTest(unittest.TestCase):

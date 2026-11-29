@@ -224,10 +224,48 @@ GATES = [
 ]
 
 
+def derive_fields(case_data: dict, today: date) -> list[str]:
+    """无人工表时的关键改法：可由规则推导的字段缺失时自动补，不依赖人工给答案。
+
+    剩余本金 = 总租金 − 已付；逾期天数 = 生成日 − 逾期日期。
+    推导值标 derived 与 medium 置信，供人工抽查。
+    """
+    fields = case_data.get("fields", case_data)
+    derived: list[str] = []
+
+    def val(key):
+        v = fields.get(key)
+        return v.get("value") if isinstance(v, dict) else v
+
+    total, paid = _num(val("total_rent")), _num(val("paid_rent"))
+    rp = fields.get("remaining_principal")
+    if not isinstance(rp, dict):
+        rp = {"value": None, "sources": [], "confidence": None}
+        fields["remaining_principal"] = rp
+    if rp.get("value") in (None, "") and total is not None and paid is not None:
+        rp["value"] = round(total - paid, 2)
+        rp["confidence"] = "medium"
+        rp["derived"] = "rule: total_rent - paid_rent"
+        derived.append("remaining_principal")
+
+    ov = _date(val("overdue_date"))
+    od = fields.get("overdue_days")
+    if not isinstance(od, dict):
+        od = {"value": None, "sources": [], "confidence": None}
+        fields["overdue_days"] = od
+    if od.get("value") in (None, "") and ov is not None:
+        od["value"] = (today - ov).days
+        od["confidence"] = "medium"
+        od["derived"] = "rule: today - overdue_date"
+        derived.append("overdue_days")
+    return derived
+
+
 def evaluate(case_data: dict, case_dir: Path | None = None, no_agreement: bool = False,
              today: date | None = None) -> dict:
     """执行全部硬门，返回三色判定。"""
     today = today or datetime.now().date()
+    derived = derive_fields(case_data, today)
     results = []
     for gate_id, name, fn in GATES:
         status, reason = fn(case_data, case_dir, no_agreement, today)
@@ -238,7 +276,7 @@ def evaluate(case_data: dict, case_dir: Path | None = None, no_agreement: bool =
     masked = {"phone": mask_sensitive(field(case_data, "phone").get("value")),
               "id_number": mask_sensitive(field(case_data, "id_number").get("value"))}
     return {"exit": exit_code, "blockers": len(fails), "reviews": len(warns),
-            "gates": results, "masked": masked}
+            "gates": results, "masked": masked, "derived": derived}
 
 
 def main(argv: list[str] | None = None) -> int:
