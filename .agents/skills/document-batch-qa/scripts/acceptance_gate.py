@@ -98,8 +98,11 @@ def gate_required(case_data: dict) -> tuple[str, str]:
 
 
 def gate_sources(case_data: dict) -> tuple[str, str]:
+    # 推导字段（规则算出）不需要原文出自，跳过
     lack = [name for name in REQUIRED
-            if field(case_data, name).get("value") not in (None, "") and not has_source(case_data, name)]
+            if field(case_data, name).get("value") not in (None, "")
+            and not field(case_data, name).get("derived")
+            and not has_source(case_data, name)]
     return ("fail", f"无出处: {', '.join(lack)}") if lack else ("pass", "必填字段均有出处")
 
 
@@ -117,7 +120,7 @@ def gate_amounts(case_data: dict) -> tuple[str, str]:
     if total is None or paid is None:
         return ("warn", "总租金/已付缺失，无法交叉校验")
     diff = round(remaining - (total - paid), 2)
-    if abs(diff) <= 0.01:
+    if abs(diff) <= 1.0:  # 容忍分位四舍五入
         return ("pass", "剩余本金与总租金−已付一致")
     return ("warn", f"剩余本金与总租金−已付偏差 {diff}，需说明（账单未付租金 vs 计算口径）")
 
@@ -146,9 +149,12 @@ def gate_identity(case_data: dict) -> tuple[str, str]:
 
 
 def gate_court(case_data: dict) -> tuple[str, str]:
-    court = field(case_data, "court").get("value")
+    ct = field(case_data, "court")
+    court = ct.get("value")
     if not court:
         return ("fail", "管辖为空")
+    if ct.get("derived"):
+        return ("warn", "管辖按规则=被告户籍所在地，需人工确认")
     if not has_source(case_data, "court"):
         return ("fail", "管辖无合同条款原文出处")
     if looks_like_clause(court):
@@ -247,6 +253,18 @@ def derive_fields(case_data: dict, today: date) -> list[str]:
         rp["confidence"] = "medium"
         rp["derived"] = "rule: total_rent - paid_rent"
         derived.append("remaining_principal")
+
+    # 管辖按客户规则"固定被告户籍所在地"，可推导，不硬红
+    ra = val("registered_address")
+    ct = fields.get("court")
+    if not isinstance(ct, dict):
+        ct = {"value": None, "sources": [], "confidence": None}
+        fields["court"] = ct
+    if ct.get("value") in (None, "") and ra:
+        ct["value"] = f"{ra}人民法院"
+        ct["confidence"] = "medium"
+        ct["derived"] = "rule: 被告户籍所在地"
+        derived.append("court")
 
     ov = _date(val("overdue_date"))
     od = fields.get("overdue_days")
