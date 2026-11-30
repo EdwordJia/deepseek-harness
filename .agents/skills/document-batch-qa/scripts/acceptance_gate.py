@@ -153,6 +153,8 @@ def gate_court(case_data: dict) -> tuple[str, str]:
     court = ct.get("value")
     if not court:
         return ("fail", "管辖为空")
+    if ct.get("confirmed"):
+        return ("pass", "管辖已人工确认")
     if ct.get("derived"):
         return ("warn", "管辖按规则=被告户籍所在地，需人工确认")
     if not has_source(case_data, "court"):
