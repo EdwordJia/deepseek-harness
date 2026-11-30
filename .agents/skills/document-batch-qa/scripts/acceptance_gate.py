@@ -146,16 +146,11 @@ def gate_identity(case_data: dict) -> tuple[str, str]:
     conflict = name_field.get("conflict")
     if not conflict:
         return ("pass", "身份一致")
-    # 冲突里出现与身份证号不同的 18 位号码 → 真实身份不一致，需人确认
+    # 客户规则(06-17)：姓名不一致要「提醒、文书也要生成」→ 提醒但不阻断，值以身份证为准
     ids = set(re.findall(r"\d{17}[\dXx]", str(conflict)))
     if id_number and any(token.upper() != str(id_number).upper() for token in ids):
-        return ("warn", f"出现不同身份证号，需人工确认：{str(conflict)[:70]}")
-    # 姓名以身份证为准且有身份证出处 → 其余为 OCR 噪音，放行（差异已记录）
-    backed_by_id = any("身份" in str(s.get("file", "")) and str(name) in str(s.get("quote", ""))
-                       for s in (name_field.get("sources") or []))
-    if backed_by_id:
-        return ("pass", "姓名以身份证为准（OCR 差异已记录）")
-    return ("warn", f"姓名跨源不一致，需复核：{str(conflict)[:60]}")
+        return ("warn", f"提醒：出现不同身份证号，需人工确认：{str(conflict)[:70]}")
+    return ("warn", f"提醒：姓名跨源不一致（以身份证为准，文书照常生成）：{str(conflict)[:60]}")
 
 
 def gate_court(case_data: dict) -> tuple[str, str]:
@@ -197,12 +192,10 @@ def gate_conflicts(case_data: dict) -> tuple[str, str]:
     fields = case_data.get("fields", case_data)
     unresolved = [k for k, v in fields.items()
                   if isinstance(v, dict) and v.get("conflict") and v.get("value") in (None, "")]
-    # 违约金金额属业务决策项，未定只提醒，不硬拦
+    # 违约金金额由 G11 按客户公式与 30% 阈值单独处理，这里不算未决
     hard = [k for k in unresolved if k != "penalty_amount"]
     if hard:
         return ("fail", f"有冲突但未取值: {', '.join(hard)}")
-    if unresolved:
-        return ("warn", f"违约金待人工确认: {', '.join(unresolved)}")
     conflicted = [k for k, v in fields.items() if isinstance(v, dict) and v.get("conflict")]
     # 冲突已在抽取时按优先级裁决并记录（value 非空即已裁决）；记录不算阻断。
     if conflicted:
@@ -222,6 +215,17 @@ def gate_overdue_days(case_data: dict, today: date) -> tuple[str, str]:
     if recorded is not None and int(recorded) != days:
         return ("warn", f"逾期天数记录 {int(recorded)} ≠ 按生成日重算 {days}")
     return ("pass", f"逾期天数重算={days} 天")
+
+
+def gate_penalty(case_data: dict, cap_ratio: float | None = None) -> tuple[str, str]:
+    """违约金：金额由规则推导；30% 阈值仅在按平台显式启用时校验（客户 06-15 针对特定甲方）。"""
+    penalty = _num(field(case_data, "penalty_amount").get("value"))
+    remaining = _num(field(case_data, "remaining_principal").get("value"))
+    if penalty is None:
+        return ("warn", "违约金未定，需按公式=总租金/官方指导价×12%/365×逾期天数 或费率×逾期天数 计算")
+    if cap_ratio and remaining and penalty > cap_ratio * remaining:
+        return ("fail", f"违约金 {penalty:.2f} 超未付总租金{cap_ratio:.0%}（{cap_ratio * remaining:.2f}），按客户规则不生成、提示")
+    return ("pass", "违约金已按规则计算")
 
 
 def duplicate_order_ids(case_datas: list[dict]) -> dict[str, list[int]]:
@@ -266,10 +270,14 @@ def derive_fields(case_data: dict, today: date) -> list[str]:
     if not isinstance(rp, dict):
         rp = {"value": None, "sources": [], "confidence": None}
         fields["remaining_principal"] = rp
-    if rp.get("value") in (None, "") and total is not None and paid is not None:
-        rp["value"] = round(total - paid, 2)
+    buyout = _num(val("buyout_price")) or 0.0
+    discount = _num(val("discount")) or 0.0   # 平台优惠减免
+    deposit = _num(val("deposit")) or 0.0     # 客户已付押金
+    if rp.get("value") in (None, "") and total is not None:
+        # 客户公式(06-05)：剩余本金 = 产品总租金 + 买断价 − 平台优惠减免 − 客户已付押金
+        rp["value"] = round(total + buyout - discount - deposit, 2)
         rp["confidence"] = "medium"
-        rp["derived"] = "rule: total_rent - paid_rent"
+        rp["derived"] = "rule: total_rent + buyout - discount - deposit"
         derived.append("remaining_principal")
 
     # 管辖按客户规则"固定被告户籍所在地"，可推导，不硬红
@@ -294,18 +302,32 @@ def derive_fields(case_data: dict, today: date) -> list[str]:
         od["confidence"] = "medium"
         od["derived"] = "rule: today - overdue_date"
         derived.append("overdue_days")
+
+    # 违约金为"N元/天"费率时，按 费率 × 逾期天数 算金额（客户公式口径之一）
+    pv = fields.get("penalty_amount")
+    if isinstance(pv, dict):
+        raw = pv.get("value")
+        match = re.match(r"\s*(\d+(?:\.\d+)?)\s*元?\s*/\s*天", str(raw or ""))
+        if match and od.get("value"):
+            rate = float(match.group(1))
+            pv["value"] = round(rate * float(od["value"]), 2)
+            pv["confidence"] = "medium"
+            pv["derived"] = f"rule: {rate}元/天 × 逾期天数"
+            derived.append("penalty_amount")
     return derived
 
 
 def evaluate(case_data: dict, case_dir: Path | None = None, no_agreement: bool = False,
-             today: date | None = None) -> dict:
-    """执行全部硬门，返回三色判定。"""
+             today: date | None = None, penalty_cap: float | None = None) -> dict:
+    """执行全部硬门，返回三色判定。penalty_cap：违约金/未付租金阈值（按平台显式启用，默认不套）。"""
     today = today or datetime.now().date()
     derived = derive_fields(case_data, today)
     results = []
     for gate_id, name, fn in GATES:
         status, reason = fn(case_data, case_dir, no_agreement, today)
         results.append({"gate": gate_id, "name": name, "status": status, "reason": reason})
+    status, reason = gate_penalty(case_data, penalty_cap)
+    results.append({"gate": "G11", "name": "违约金", "status": status, "reason": reason})
     fails = [r for r in results if r["status"] == "fail"]
     warns = [r for r in results if r["status"] == "warn"]
     exit_code = "red" if fails else ("yellow" if warns else "green")
@@ -320,9 +342,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("case_data", help="case_data JSON 路径")
     parser.add_argument("--case-dir", help="案件材料目录（缺料检查用）")
     parser.add_argument("--no-agreement", action="store_true", help="补充字段指定无协议版本")
+    parser.add_argument("--penalty-cap", type=float, default=None,
+                        help="违约金/未付租金阈值（如 0.3）；默认不套，按平台启用")
     args = parser.parse_args(argv)
     data = json.loads(Path(args.case_data).read_text(encoding="utf-8"))
-    result = evaluate(data, Path(args.case_dir) if args.case_dir else None, args.no_agreement)
+    result = evaluate(data, Path(args.case_dir) if args.case_dir else None, args.no_agreement,
+                      penalty_cap=args.penalty_cap)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     icon = {"green": "🟢", "yellow": "🟡", "red": "🔴"}[result["exit"]]
     print(f"{icon} {result['exit']}（blockers={result['blockers']}, reviews={result['reviews']}）", file=sys.stderr)

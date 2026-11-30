@@ -30,6 +30,7 @@ def base_case():
         "total_rent": field("1950.00"),
         "paid_rent": field("1950"),
         "remaining_principal": field("0"),
+        "penalty_amount": field("0"),
         "contract_date": field("2024-01-26"),
         "overdue_date": field("2024-02-26"),
     }}

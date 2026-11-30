@@ -22,7 +22,7 @@ def base():
     return {"case": "SA1张三", "fields": {
         "order_id": field("SA2401250061279900"), "name": field("张三"), "id_number": field(VALID_ID),
         "court": field("广州市天河区人民法院"), "total_rent": field("100"), "paid_rent": field("40"),
-        "remaining_principal": field("60"), "contract_date": field("2024-01-01"), "overdue_date": field("2024-02-01"),
+        "remaining_principal": field("60"), "penalty_amount": field("0"), "contract_date": field("2024-01-01"), "overdue_date": field("2024-02-01"),
         "overdue_days": field(None),
     }}
 
