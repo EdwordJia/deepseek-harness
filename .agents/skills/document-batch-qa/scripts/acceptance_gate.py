@@ -136,16 +136,26 @@ def gate_dates(case_data: dict, today: date) -> tuple[str, str]:
 
 
 def gate_identity(case_data: dict) -> tuple[str, str]:
+    name_field = field(case_data, "name")
     id_number = field(case_data, "id_number").get("value")
-    name = field(case_data, "name").get("value")
+    name = name_field.get("value")
     if not name:
         return ("fail", "姓名为空")
     if id_number and not id_checksum_ok(str(id_number)):
         return ("fail", "身份证校验位不通过（可能对不上人）")
-    conflict = field(case_data, "name").get("conflict")
-    if conflict:
-        return ("warn", f"姓名/身份证跨源不一致，需人工确认：{str(conflict)[:60]}")
-    return ("pass", "身份一致")
+    conflict = name_field.get("conflict")
+    if not conflict:
+        return ("pass", "身份一致")
+    # 冲突里出现与身份证号不同的 18 位号码 → 真实身份不一致，需人确认
+    ids = set(re.findall(r"\d{17}[\dXx]", str(conflict)))
+    if id_number and any(token.upper() != str(id_number).upper() for token in ids):
+        return ("warn", f"出现不同身份证号，需人工确认：{str(conflict)[:70]}")
+    # 姓名以身份证为准且有身份证出处 → 其余为 OCR 噪音，放行（差异已记录）
+    backed_by_id = any("身份" in str(s.get("file", "")) and str(name) in str(s.get("quote", ""))
+                       for s in (name_field.get("sources") or []))
+    if backed_by_id:
+        return ("pass", "姓名以身份证为准（OCR 差异已记录）")
+    return ("warn", f"姓名跨源不一致，需复核：{str(conflict)[:60]}")
 
 
 def gate_court(case_data: dict) -> tuple[str, str]:
