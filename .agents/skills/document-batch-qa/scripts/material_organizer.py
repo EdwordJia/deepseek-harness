@@ -199,23 +199,31 @@ def quality_tag(path: Path) -> dict:
 # ---------- 规整 + lint ----------
 
 def normalize_case(case_dir: Path) -> dict:
-    """PDF 转图 + EXIF 转正（复用整案抽取里的规整逻辑）。"""
+    """PDF 转图 + EXIF 转正 + 竖版身份证转正（身份证应为横版）。"""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from wholecase_extract import organize_case
         info = organize_case(case_dir)
     except Exception as exc:  # noqa: BLE001
         info = {"converted": [], "dropped_twins": [], "error": str(exc)}
+    rotated: list[str] = []
     try:
         from PIL import Image, ImageOps
         for path in case_dir.iterdir():
-            if path.suffix.lower() in IMAGE_SUFFIXES:
-                img = Image.open(path)
-                fixed = ImageOps.exif_transpose(img)
-                if fixed is not None:
-                    fixed.convert("RGB").save(path)
-    except Exception:
+            if path.suffix.lower() not in IMAGE_SUFFIXES:
+                continue
+            img = ImageOps.exif_transpose(Image.open(path))
+            if img is None:
+                continue
+            # 身份证应为横版；竖版说明拍摄/导出旋转了 90°，转正
+            if "身份" in path.name and img.height > img.width:
+                img = img.rotate(-90, expand=True)
+                rotated.append(path.name)
+            img.convert("RGB").save(path)
+    except Exception:  # noqa: BLE001
         pass
+    if rotated:
+        info["rotated_portrait_idcard"] = rotated
     return info
 
 

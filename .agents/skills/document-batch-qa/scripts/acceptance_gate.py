@@ -197,8 +197,12 @@ def gate_conflicts(case_data: dict) -> tuple[str, str]:
     fields = case_data.get("fields", case_data)
     unresolved = [k for k, v in fields.items()
                   if isinstance(v, dict) and v.get("conflict") and v.get("value") in (None, "")]
+    # 违约金金额属业务决策项，未定只提醒，不硬拦
+    hard = [k for k in unresolved if k != "penalty_amount"]
+    if hard:
+        return ("fail", f"有冲突但未取值: {', '.join(hard)}")
     if unresolved:
-        return ("fail", f"有冲突但未取值: {', '.join(unresolved)}")
+        return ("warn", f"违约金待人工确认: {', '.join(unresolved)}")
     conflicted = [k for k, v in fields.items() if isinstance(v, dict) and v.get("conflict")]
     # 冲突已在抽取时按优先级裁决并记录（value 非空即已裁决）；记录不算阻断。
     if conflicted:
