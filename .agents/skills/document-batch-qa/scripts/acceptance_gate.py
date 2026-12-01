@@ -212,15 +212,18 @@ def gate_overdue_days(case_data: dict, today: date) -> tuple[str, str]:
     if days < 0:
         return ("fail", f"逾期日期晚于今天（{overdue}）")
     recorded = _num(field(case_data, "overdue_days").get("value"))
-    if recorded is not None and int(recorded) != days:
+    if recorded is not None and abs(int(recorded) - days) > 1:  # 跨天漂移容差1天
         return ("warn", f"逾期天数记录 {int(recorded)} ≠ 按生成日重算 {days}")
     return ("pass", f"逾期天数重算={days} 天")
 
 
 def gate_penalty(case_data: dict, cap_ratio: float | None = None) -> tuple[str, str]:
     """违约金：金额由规则推导；30% 阈值仅在按平台显式启用时校验（客户 06-15 针对特定甲方）。"""
-    penalty = _num(field(case_data, "penalty_amount").get("value"))
+    penalty_field = field(case_data, "penalty_amount")
+    penalty = _num(penalty_field.get("value"))
     remaining = _num(field(case_data, "remaining_principal").get("value"))
+    if penalty_field.get("confirmed"):
+        return ("pass", "违约金已人工确认")
     if penalty is None:
         return ("warn", "违约金未定，需按公式=总租金/官方指导价×12%/365×逾期天数 或费率×逾期天数 计算")
     if cap_ratio and remaining and penalty > cap_ratio * remaining:
