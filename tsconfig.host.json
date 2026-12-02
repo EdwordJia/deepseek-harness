@@ -485,6 +485,7 @@
     { "path": "./packages/shell/pwsh-sandbox" },
     { "path": "./packages/shell/tool-pwsh" },
     { "path": "./native/system/packages/entry" },
+    { "path": "./packages/qa/qa-pipeline-api" },
     { "path": "./packages/sandbox/sandbox" },
     { "path": "./packages/sandbox/sandbox-local" },
     { "path": "./packages/sandbox/sandbox-policy" },
