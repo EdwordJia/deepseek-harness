@@ -1,40 +1,59 @@
 @echo off
 chcp 65001 >nul
-setlocal
+setlocal EnableExtensions
 cd /d "%~dp0"
+
+set "NODE_VERSION=24.9.0"
+set "NODE_DIR=%~dp0.tools\node-v%NODE_VERSION%-win-x64"
+set "NODE_EXE=%NODE_DIR%\node.exe"
+set "PNPM_DIR=%~dp0.tools\pnpm"
 
 echo ========================================
 echo   权聚 Harness - Windows 安装包构建
 echo   独立 appId，绝不覆盖官方 DeepSeek Harness
+echo   缺少 Node/pnpm 会自动下载，无需手动安装
 echo ========================================
 echo.
 
+rem ---------- Node.js：系统有 24.9+ 就用，没有就下载便携版 ----------
+set "NODE_OK=0"
 where node >nul 2>nul
-if errorlevel 1 (
-  echo [缺少] 未检测到 Node.js。请先安装 Node.js 24.9 或更高版本： https://nodejs.org
-  pause
-  exit /b 1
+if not errorlevel 1 (
+  node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>24||(a===24&&b>=9)?0:1)" >nul 2>nul
+  if not errorlevel 1 set "NODE_OK=1"
 )
 
-node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>24||(a===24&&b>=9)?0:1)"
-if errorlevel 1 (
-  echo [版本过低] 当前 Node 版本不满足要求，请安装 Node.js 24.9 或更高版本： https://nodejs.org
-  node -v
-  pause
-  exit /b 1
+if "%NODE_OK%"=="0" (
+  if not exist "%NODE_EXE%" (
+    echo [准备] 未检测到可用的 Node.js，正在自动下载便携版，约 36MB ...
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0apps\desktop\scripts\bootstrap-node.ps1" -Tools "%~dp0.tools" -Version "%NODE_VERSION%"
+    if errorlevel 1 goto fail
+  )
+  set "PATH=%NODE_DIR%;%PATH%"
+  "%NODE_EXE%" -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>24||(a===24&&b>=9)?0:1)" >nul 2>nul
+  if errorlevel 1 (
+    echo [失败] 便携版 Node.js 不可用：%NODE_EXE%
+    goto fail
+  )
 )
 for /f "delims=" %%v in ('node -v') do echo Node 版本: %%v
 
+rem ---------- pnpm：系统有就用，没有就装到仓库内 .tools，不污染全局 ----------
+set "PNPM_OK=0"
 where pnpm >nul 2>nul
-if errorlevel 1 (
-  echo [安装] 未检测到 pnpm，正在通过 npm 安装 ...
-  call npm i -g pnpm
-  if errorlevel 1 goto fail
+if not errorlevel 1 set "PNPM_OK=1"
+
+if "%PNPM_OK%"=="0" (
+  if not exist "%PNPM_DIR%\pnpm.cmd" (
+    echo [准备] 正在自动安装 pnpm ...
+    call npm install -g pnpm@11.28.5 --prefix "%PNPM_DIR%" --no-fund --no-audit
+    if errorlevel 1 goto fail
+  )
+  set "PATH=%PNPM_DIR%;%PATH%"
   where pnpm >nul 2>nul
   if errorlevel 1 (
-    echo [失败] pnpm 安装后仍找不到。请关闭本窗口重开后再试，或手动执行: npm i -g pnpm
-    pause
-    exit /b 1
+    echo [失败] pnpm 安装后仍找不到：%PNPM_DIR%\pnpm.cmd
+    goto fail
   )
 )
 

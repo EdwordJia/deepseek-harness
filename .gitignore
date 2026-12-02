@@ -57,3 +57,6 @@ qianfan.token
 .qa-pipeline/
 .qa-tables/
 .qa-demo/
+
+# 权聚：Windows 构建自动下载的便携 Node/pnpm
+.tools/
