@@ -1,0 +1,70 @@
+name: 权聚 Windows 安装包
+
+# 由 build-win-ci 分支的推送自动触发，也可在 Actions 页面手动 Run。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - build-win-ci
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quanju-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Build Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+          cache: pnpm
+
+      - name: Show toolchain
+        shell: pwsh
+        run: |
+          node -v
+          pnpm -v
+          Get-PSDrive C | Select-Object Used,Free
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Package Windows installer
+        shell: pwsh
+        env:
+          DSH_DESKTOP_APP_ID: com.quanju.harness
+          DSH_DESKTOP_UNSIGNED: '1'
+          DSH_QUANJU_STOCK_NSIS: '1'
+        run: pnpm --filter "@deepseek-ai/dsh-desktop" run package:win:x64:unsigned
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: quanju-harness-win-x64
+          path: apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload packaging logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quanju-packaging-logs
+          path: apps/desktop/.desktop-build/packaging-runs/**
+          if-no-files-found: ignore
+          retention-days: 3
