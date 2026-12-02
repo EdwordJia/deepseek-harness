@@ -12,6 +12,7 @@ echo ========================================
 echo   权聚 Harness - Windows 安装包构建
 echo   独立 appId，绝不覆盖官方 DeepSeek Harness
 echo   缺少 Node/pnpm 会自动下载，无需手动安装
+echo   安装界面：标准（不需要 Visual Studio）
 echo ========================================
 echo.
 
@@ -59,6 +60,10 @@ if "%PNPM_OK%"=="0" (
 
 set DSH_DESKTOP_APP_ID=com.quanju.harness
 set DSH_DESKTOP_UNSIGNED=1
+rem 源码包没有 .git：给客户端构建一个占位提交号，避免要求安装 Git
+set "DSH_CLIENT_COMMIT_HASH=0000000"
+rem 默认使用标准安装界面，不依赖 Visual Studio；有 VS 且要品牌安装界面时先设 DSH_QUANJU_STOCK_NSIS=0
+if not defined DSH_QUANJU_STOCK_NSIS set "DSH_QUANJU_STOCK_NSIS=1"
 
 rem 若仓库根目录放了 qianfan.token，就随安装包分发（首次启动自动安装）
 if exist "%~dp0qianfan.token" set DSH_QUANJU_TOKEN_FILE=%~dp0qianfan.token

@@ -44,6 +44,8 @@ async function probeTar(): Promise<string | undefined> {
 }
 
 async function probeWindowsInstallerToolchain(environment: NodeJS.ProcessEnv): Promise<DesktopToolchainProbeFailure[]> {
+  // 权聚：标准 NSIS 安装界面不需要编译 window-frame.dll，因此不要求 Visual Studio。
+  if (environment.DSH_QUANJU_STOCK_NSIS === '1') return []
   const failures: DesktopToolchainProbeFailure[] = []
   const programFiles = environment['ProgramFiles(x86)']
   const vswhere = programFiles === undefined

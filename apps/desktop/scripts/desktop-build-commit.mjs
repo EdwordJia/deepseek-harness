@@ -8,6 +8,8 @@
  */
 
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 
 /** Environment variable that carries the packaged commit. */
 export const DESKTOP_BUILD_COMMIT_ENV = 'DSH_DESKTOP_BUILD_COMMIT'
@@ -21,6 +23,11 @@ export const DESKTOP_BUILD_DIRTY_ENV = 'DSH_DESKTOP_BUILD_DIRTY'
  * @returns {{ commit: string, dirty: boolean }} The commit being packaged and whether its tree was modified.
  */
 export function readDesktopBuildCommit(repositoryRoot) {
+  // 权聚：源码包（git archive）没有 .git，也没有要求客户安装 Git。
+  // 用占位 commit 让本地打包继续；真正从 git checkout 构建时仍记录真实提交。
+  if (!existsSync(join(repositoryRoot, '.git'))) {
+    return { commit: '0'.repeat(40), dirty: true }
+  }
   const git = (args) => execFileSync('git', args, { cwd: repositoryRoot, encoding: 'utf8' }).trim()
   return {
     commit: git(['rev-parse', 'HEAD']),

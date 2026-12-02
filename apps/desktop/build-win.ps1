@@ -18,6 +18,8 @@ Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..\..'))
 # --- 隔离与产物配置 ---
 $env:DSH_DESKTOP_APP_ID = 'com.quanju.harness'
 $env:DSH_DESKTOP_UNSIGNED = '1'   # 无证书签名的本地安装包；有证书时删掉此行并配置签名
+$env:DSH_CLIENT_COMMIT_HASH = '0000000'   # 源码包没有 .git，用占位提交号
+if (-not $env:DSH_QUANJU_STOCK_NSIS) { $env:DSH_QUANJU_STOCK_NSIS = '1' }   # 标准安装界面，免装 Visual Studio
 
 # 若仓库根目录放了 qianfan.token，就随安装包分发（首次启动自动安装到 ~/.dsh）
 $tokenFile = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')) 'qianfan.token'

@@ -67,6 +67,8 @@ export function createElectronBuilderConfig(
   if (skipNotarization && (unsigned || resolvedPlatform !== 'darwin')) throw new Error('Skipping notarization requires a signed macOS build')
   const packagesMacOS = targetPlatform === 'darwin' || (targetPlatform === undefined && hostPlatform === 'darwin')
   const packagesWindows = resolvedPlatform === 'win32'
+  // 权聚：本地一键构建默认走标准 NSIS 界面，免装 Visual Studio；正式品牌安装界面用 DSH_QUANJU_STOCK_NSIS=0。
+  const stockNsis = packagesWindows && env.DSH_QUANJU_STOCK_NSIS !== '0'
   const policy = packagesMacOS && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
   if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
@@ -130,6 +132,7 @@ export function createElectronBuilderConfig(
       if (resolvedPlatform !== 'win32') return true
       // 权聚：内置 Python（技能脚本免客户自装 Python），放在 target 缓存目录，重复构建复用
       await prepareQuanjuPython(join(buildPaths.root, 'quanju-python'))
+      if (stockNsis) return true
       await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
         fileURLToPath(new URL('./prepare-windows-installer.ps1', import.meta.url)),
         '-OutputDirectory', join(buildPaths.root, 'installer-ui')], {
@@ -272,18 +275,28 @@ export function createElectronBuilderConfig(
       category: 'Development',
       target: ['AppImage'],
     },
-    nsis: {
-      uninstallDisplayName: '${productName}',
-      installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
-      uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
-      include: fileURLToPath(new URL('./installer.nsh', import.meta.url)),
-      oneClick: false,
-      perMachine: false,
-      allowElevation: false,
-      allowToChangeInstallationDirectory: false,
-      installerLanguages: readInstallerLocales().map(locale => locale.id),
-      differentialPackage: true,
-    },
+    nsis: stockNsis
+      ? {
+          uninstallDisplayName: '${productName}',
+          oneClick: false,
+          perMachine: false,
+          allowElevation: false,
+          allowToChangeInstallationDirectory: true,
+          installerLanguages: readInstallerLocales().map(locale => locale.id),
+          differentialPackage: true,
+        }
+      : {
+          uninstallDisplayName: '${productName}',
+          installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
+          uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
+          include: fileURLToPath(new URL('./installer.nsh', import.meta.url)),
+          oneClick: false,
+          perMachine: false,
+          allowElevation: false,
+          allowToChangeInstallationDirectory: false,
+          installerLanguages: readInstallerLocales().map(locale => locale.id),
+          differentialPackage: true,
+        },
     detectUpdateChannel: false,
     publish: update === undefined ? null : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }],
   }
