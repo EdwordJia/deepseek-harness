@@ -51,7 +51,7 @@ export async function provisionResources(): Promise<void> {
   const pythonSource = join(resources, 'python')
   const pythonTarget = join(home, '.agents', 'runtime', 'python')
   const pythonExe = process.platform === 'win32' ? join(pythonTarget, 'python.exe') : join(pythonTarget, 'bin', 'python3')
-  const pythonMarker = await readFile(join(pythonSource, '.quanju-python.json'), 'utf8').catch(() => undefined)
+  const pythonMarker = await readFile(join(pythonSource, 'quanju-python.json'), 'utf8').catch(() => undefined)
   if (existsSync(pythonSource)) {
     const missing = !existsSync(pythonExe)
     if (missing || (pythonMarker !== undefined && marker.pythonBuild !== pythonMarker)) {

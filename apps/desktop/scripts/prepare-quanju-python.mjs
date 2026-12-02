@@ -22,7 +22,7 @@ const run = promisify(execFile)
 const PYTHON_VERSION = process.env.DSH_QUANJU_PYTHON_VERSION ?? '3.12.8'
 const PYPI_INDEX = process.env.DSH_QUANJU_PYPI_INDEX ?? 'https://pypi.tuna.tsinghua.edu.cn/simple'
 const PACKAGES = ['Pillow', 'requests', 'openpyxl', 'PyMuPDF']
-const MARKER = '.quanju-python.json'
+const MARKER = 'quanju-python.json'
 
 const powershell = async (script) => {
   await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
