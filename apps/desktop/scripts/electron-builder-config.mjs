@@ -174,6 +174,9 @@ export function createElectronBuilderConfig(
         from: fileURLToPath(new URL(`../../../.agents/skills/${name}`, import.meta.url)),
         to: `skills/${name}`,
       })),
+      // 权聚内置 Python：beforeBuild 已生成到 target 缓存目录；必须放静态 extraResources，
+      // beforePack 里动态追加不会被 electron-builder 采纳（技能能进、Python 不进就是这个原因）。
+      ...(packagesWindows ? [{ from: join(buildPaths.root, 'quanju-python'), to: 'python' }] : []),
       // 可选：构建时提供千帆 token 文件（DSH_QUANJU_TOKEN_FILE），首次启动自动安装到 ~/.dsh/qianfan.token
       ...(env.DSH_QUANJU_TOKEN_FILE && existsSync(env.DSH_QUANJU_TOKEN_FILE)
         ? [{ from: env.DSH_QUANJU_TOKEN_FILE, to: 'qianfan.token' }]
@@ -204,11 +207,6 @@ export function createElectronBuilderConfig(
       writeUpdateInfo: false,
     },
     beforePack: async context => {
-      // 权聚：beforeBuild 已准备好内置 Python；此处再挂进 resources（配置构造时它可能还不存在）
-      const quanjuPython = join(buildPaths.root, 'quanju-python')
-      if (packagesWindows && existsSync(join(quanjuPython, 'python.exe'))) {
-        context.packager.config.extraResources = [...(context.packager.config.extraResources ?? []), { from: quanjuPython, to: 'python' }]
-      }
       const office = await officePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
       const patterns = office.map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
       const existing = context.packager.config.asarUnpack ?? []
