@@ -168,8 +168,12 @@ export function createElectronBuilderConfig(
       { from: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)), to: 'icon.png' },
       // Windows tray bitmaps; macOS keeps the Dock and ships no menu bar icon.
       ...(packagesWindows ? [{ from: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)), to: 'tray.ico' }] : []),
-      // 权聚业务技能：随安装包分发，首次启动自动部署到 ~/.agents/skills
-      { from: fileURLToPath(new URL('../../../.agents/skills', import.meta.url)), to: 'skills' },
+      // 权聚业务技能：只带三个业务技能；不要整目录复制——仓库里有指向包内文件的符号链接，
+      // Windows 上 git checkout 出来是坏链接，7za 打包会失败。
+      ...['document-batch-qa', 'idcard-merge-pdf', 'ocr-auto-rename'].map(name => ({
+        from: fileURLToPath(new URL(`../../../.agents/skills/${name}`, import.meta.url)),
+        to: `skills/${name}`,
+      })),
       // 可选：构建时提供千帆 token 文件（DSH_QUANJU_TOKEN_FILE），首次启动自动安装到 ~/.dsh/qianfan.token
       ...(env.DSH_QUANJU_TOKEN_FILE && existsSync(env.DSH_QUANJU_TOKEN_FILE)
         ? [{ from: env.DSH_QUANJU_TOKEN_FILE, to: 'qianfan.token' }]
