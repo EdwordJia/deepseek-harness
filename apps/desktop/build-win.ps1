@@ -12,7 +12,8 @@
 # 环境要求：Node >= 24.9，pnpm；首次会下载 Electron。
 
 $ErrorActionPreference = 'Stop'
-if (-not $IsWindows) { throw '此脚本只能在 Windows 上运行（仓库要求 Windows x64 构建主机）' }
+if ($env:OS -ne 'Windows_NT') { throw '此脚本只能在 Windows 上运行（仓库要求 Windows x64 构建主机）' }
+Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..\..'))
 
 # --- 隔离与产物配置 ---
 $env:DSH_DESKTOP_APP_ID = 'com.quanju.harness'
