@@ -17,7 +17,7 @@ const MARKER = '.quanju-provision.json'
 
 interface ProvisionMarker {
   version?: string
-  python?: boolean
+  pythonBuild?: string
 }
 
 /** 首次启动（或应用升级后）把内置技能/Python/token 部署到用户目录；开发态跳过。 */
@@ -51,26 +51,25 @@ export async function provisionResources(): Promise<void> {
   const pythonSource = join(resources, 'python')
   const pythonTarget = join(home, '.agents', 'runtime', 'python')
   const pythonExe = process.platform === 'win32' ? join(pythonTarget, 'python.exe') : join(pythonTarget, 'bin', 'python3')
+  const pythonMarker = await readFile(join(pythonSource, '.quanju-python.json'), 'utf8').catch(() => undefined)
   if (existsSync(pythonSource)) {
     const missing = !existsSync(pythonExe)
-    if (missing || marker.python !== true) {
+    if (missing || (pythonMarker !== undefined && marker.pythonBuild !== pythonMarker)) {
       await rm(pythonTarget, { recursive: true, force: true })
       await mkdir(join(home, '.agents', 'runtime'), { recursive: true })
       await cp(pythonSource, pythonTarget, { recursive: true, force: true })
+      if (pythonMarker !== undefined) marker.pythonBuild = pythonMarker
     }
     if (existsSync(pythonExe)) {
       const path = process.env.PATH ?? ''
       if (!path.split(delimiter).includes(pythonTarget)) {
         process.env.PATH = `${pythonTarget}${delimiter}${path}`
       }
-      marker.python = true
     }
   }
 
-  if (marker.version !== app.getVersion()) {
-    await mkdir(skillsTarget, { recursive: true })
-    await writeFile(markerPath, JSON.stringify({ ...marker, version: app.getVersion(), at: new Date().toISOString() }), 'utf8')
-  }
+  await mkdir(skillsTarget, { recursive: true })
+  await writeFile(markerPath, JSON.stringify({ ...marker, version: app.getVersion(), at: new Date().toISOString() }), 'utf8')
 
   const tokenSource = join(resources, 'qianfan.token')
   const tokenTarget = join(home, '.dsh', 'qianfan.token')
