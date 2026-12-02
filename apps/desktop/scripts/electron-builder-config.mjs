@@ -70,7 +70,7 @@ export function createElectronBuilderConfig(
   // 权聚：本地一键构建默认走标准 NSIS 界面，免装 Visual Studio；正式品牌安装界面用 DSH_QUANJU_STOCK_NSIS=0。
   const stockNsis = packagesWindows && env.DSH_QUANJU_STOCK_NSIS !== '0'
   const policy = packagesMacOS && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
-  if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
+  if (resolvedPlatform === 'win32' && !stockNsis) installWindowsDirectoryInstaller()
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
