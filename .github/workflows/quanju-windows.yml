@@ -44,6 +44,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Write local packaging settings
+        shell: pwsh
+        run: |
+          @'
+          DSH_DESKTOP_APP_ID=com.quanju.harness
+          DSH_DESKTOP_AUTO_UPDATE_ENV=test
+          DOWNLOAD_TEST_ORIGIN=
+          DOWNLOAD_TEST_RELEASE_ID=
+          DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN=https://example.com/
+          DSH_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN=https://example.com/
+          DSH_DESKTOP_MANDATORY_UPDATE_CONFIG={"allowedAuthOrigins":["https://example.com/"]}
+          DSH_DESKTOP_WINDOWS_SIGNATURE_CACHE_CONCURRENCY=4
+          DSH_DESKTOP_WINDOWS_COMPRESSION_LEVEL=3
+          '@ | Set-Content -Path apps/desktop/.env.windows -Encoding utf8NoBOM
+
       - name: Package Windows installer
         shell: pwsh
         env:
