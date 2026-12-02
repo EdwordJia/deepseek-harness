@@ -11,6 +11,7 @@
  *   DSH_QUANJU_SKIP_PYTHON=1   跳过（生成的安装包将要求客户自装 Python）
  */
 import { execFile } from 'node:child_process'
+import extractZip from 'extract-zip'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -23,15 +24,6 @@ const PYTHON_VERSION = process.env.DSH_QUANJU_PYTHON_VERSION ?? '3.12.8'
 const PYPI_INDEX = process.env.DSH_QUANJU_PYPI_INDEX ?? 'https://pypi.tuna.tsinghua.edu.cn/simple'
 const PACKAGES = ['Pillow', 'requests', 'openpyxl', 'PyMuPDF']
 const MARKER = 'quanju-python.json'
-
-const powershell = async (script) => {
-  await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
-    windowsHide: true,
-    maxBuffer: 32 * 1024 * 1024,
-  })
-}
-
-const quote = (value) => `'${String(value).replaceAll("'", "''")}'`
 
 async function download(url, destination) {
   const response = await fetch(url, { redirect: 'follow' })
@@ -85,7 +77,8 @@ export async function prepareQuanjuPython(target) {
 
   console.log(`[quanju-python] 准备 Python ${PYTHON_VERSION}`)
   await downloadFirst([mirrorUrl, url], zipPath)
-  await powershell(`Expand-Archive -LiteralPath ${quote(zipPath)} -DestinationPath ${quote(target)} -Force`)
+  await extractZip(zipPath, { dir: target })
+  if (!existsSync(pythonExe)) throw new Error(`Python 解压后缺少 python.exe：${target}`)
 
   // embeddable 包默认不加载 site-packages；取消注释 import site 后才能按普通 Python 使用。
   const pth = join(target, `python${PYTHON_VERSION.split('.').slice(0, 2).join('')}._pth`)
