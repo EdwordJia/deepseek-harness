@@ -45,17 +45,12 @@ rem 若仓库根目录放了 qianfan.token，就随安装包分发（首次启�
 if exist "%~dp0qianfan.token" set DSH_QUANJU_TOKEN_FILE=%~dp0qianfan.token
 
 echo.
-echo [1/3] 安装依赖 ...
+echo [1/2] 安装依赖 ...
 call pnpm install
 if errorlevel 1 goto fail
 
 echo.
-echo [2/3] 构建 ...
-call pnpm run build
-if errorlevel 1 goto fail
-
-echo.
-echo [3/3] 打包 Windows 安装包 ...
+echo [2/2] 构建并打包（打包流程内部会自动编译，首次下载较多，耐心等）...
 call pnpm --filter "@deepseek-ai/dsh-desktop" run package:win:x64:unsigned
 if errorlevel 1 goto fail
 

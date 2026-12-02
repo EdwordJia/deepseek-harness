@@ -33,12 +33,8 @@ Write-Host '==> 安装依赖' -ForegroundColor Cyan
 pnpm install
 if ($LASTEXITCODE -ne 0) { throw 'pnpm install 失败' }
 
-Write-Host '==> 构建' -ForegroundColor Cyan
-pnpm run build
-if ($LASTEXITCODE -ne 0) { throw 'pnpm run build 失败' }
-
-Write-Host '==> 打包 Windows 安装包（unsigned）' -ForegroundColor Cyan
+Write-Host '==> 构建并打包 Windows 安装包（unsigned，内部会自动编译）' -ForegroundColor Cyan
 pnpm --filter '@deepseek-ai/dsh-desktop' run package:win:x64:unsigned
 if ($LASTEXITCODE -ne 0) { throw '打包失败' }
 
-Write-Host '完成。安装包在 apps\desktop\packaging 或 scripts 输出目录下，名称以 quanju-harness- 开头。' -ForegroundColor Green
+Write-Host '完成。安装包在 apps\desktop\.desktop-build\targets\win-x64\unsigned-artifacts\，名称以 quanju-harness- 开头。' -ForegroundColor Green
