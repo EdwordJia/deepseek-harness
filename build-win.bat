@@ -24,6 +24,9 @@ if errorlevel 1 (
 set DSH_DESKTOP_APP_ID=com.quanju.harness
 set DSH_DESKTOP_UNSIGNED=1
 
+rem 若仓库根目录放了 qianfan.token，就随安装包分发（首次启动自动安装）
+if exist "%~dp0qianfan.token" set DSH_QUANJU_TOKEN_FILE=%~dp0qianfan.token
+
 echo.
 echo [1/3] 安装依赖 ...
 call pnpm install

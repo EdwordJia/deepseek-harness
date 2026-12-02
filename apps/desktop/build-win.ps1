@@ -18,6 +18,16 @@ if (-not $IsWindows) { throw '此脚本只能在 Windows 上运行（仓库要�
 $env:DSH_DESKTOP_APP_ID = 'com.quanju.harness'
 $env:DSH_DESKTOP_UNSIGNED = '1'   # 无证书签名的本地安装包；有证书时删掉此行并配置签名
 
+# 若仓库根目录放了 qianfan.token，就随安装包分发（首次启动自动安装到 ~/.dsh）
+$tokenFile = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')) 'qianfan.token'
+if (Test-Path $tokenFile) {
+  $env:DSH_QUANJU_TOKEN_FILE = $tokenFile
+  Write-Host "==> 已找到 $tokenFile，将随安装包分发" -ForegroundColor Cyan
+}
+
+# 内置 Python 首次构建会下载 embeddable 包并安装 Pillow/requests/openpyxl/PyMuPDF（约几分钟）
+# 如需跳过：$env:DSH_QUANJU_SKIP_PYTHON = '1'
+
 Write-Host '==> 安装依赖' -ForegroundColor Cyan
 pnpm install
 if ($LASTEXITCODE -ne 0) { throw 'pnpm install 失败' }

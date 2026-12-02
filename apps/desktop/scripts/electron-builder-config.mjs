@@ -1,7 +1,7 @@
 import { readInstallerLocales, renderInstallerStrings } from './installer-locales.mjs'
 import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
 import { X509Certificate } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,6 +29,7 @@ import { installWindowsDirectoryInstaller } from './windows-directory-installer.
 import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runtime-signature.mjs'
 import { prepareWindowsAsarUnpack, verifyWindowsAsarUnpack } from './windows-asar-unpack.mjs'
 import { recordPackagingEvent } from './packaging-run.mjs'
+import { prepareQuanjuPython } from './prepare-quanju-python.mjs'
 import {
   resolveMacOSAppUpdateFeed,
   verifyMacOSAppUpdateConfig,
@@ -127,6 +128,8 @@ export function createElectronBuilderConfig(
     electronFuses: { runAsNode: true },
     beforeBuild: async () => {
       if (resolvedPlatform !== 'win32') return true
+      // 权聚：内置 Python（技能脚本免客户自装 Python），放在 target 缓存目录，重复构建复用
+      await prepareQuanjuPython(join(buildPaths.root, 'quanju-python'))
       await promisify(execFile)('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
         fileURLToPath(new URL('./prepare-windows-installer.ps1', import.meta.url)),
         '-OutputDirectory', join(buildPaths.root, 'installer-ui')], {
@@ -162,6 +165,12 @@ export function createElectronBuilderConfig(
       { from: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)), to: 'icon.png' },
       // Windows tray bitmaps; macOS keeps the Dock and ships no menu bar icon.
       ...(packagesWindows ? [{ from: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)), to: 'tray.ico' }] : []),
+      // 权聚业务技能：随安装包分发，首次启动自动部署到 ~/.agents/skills
+      { from: fileURLToPath(new URL('../../../.agents/skills', import.meta.url)), to: 'skills' },
+      // 可选：构建时提供千帆 token 文件（DSH_QUANJU_TOKEN_FILE），首次启动自动安装到 ~/.dsh/qianfan.token
+      ...(env.DSH_QUANJU_TOKEN_FILE && existsSync(env.DSH_QUANJU_TOKEN_FILE)
+        ? [{ from: env.DSH_QUANJU_TOKEN_FILE, to: 'qianfan.token' }]
+        : []),
     ],
     mac: {
       icon: fileURLToPath(new URL('../resources/icon-macos.png', import.meta.url)),
@@ -188,6 +197,11 @@ export function createElectronBuilderConfig(
       writeUpdateInfo: false,
     },
     beforePack: async context => {
+      // 权聚：beforeBuild 已准备好内置 Python；此处再挂进 resources（配置构造时它可能还不存在）
+      const quanjuPython = join(buildPaths.root, 'quanju-python')
+      if (packagesWindows && existsSync(join(quanjuPython, 'python.exe'))) {
+        context.packager.config.extraResources = [...(context.packager.config.extraResources ?? []), { from: quanjuPython, to: 'python' }]
+      }
       const office = await officePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
       const patterns = office.map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
       const existing = context.packager.config.asarUnpack ?? []
