@@ -1,0 +1,109 @@
+name: 权聚安装冒烟测试
+
+# 用已经打好的安装包，在真实 Windows 上静默安装 + 启动，验证「可安装、可使用」。
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: '构建 run id（默认取 433MB 那版）'
+        default: '46906826873'
+        required: true
+  push:
+    branches:
+      - install-test-ci
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: quanju-install-test
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install and launch on Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Download installer artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id || '46906826873' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          gh run download $env:RUN_ID -R $env:GITHUB_REPOSITORY -n quanju-harness-win-x64 -D dist
+          Get-ChildItem dist -Recurse | ForEach-Object { "{0,12}  {1}" -f $_.Length, $_.FullName }
+
+      - name: Silent install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-ChildItem dist -Recurse -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw 'installer not found in artifact' }
+          Write-Host "Installer: $($exe.FullName) ($($exe.Length) bytes)"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -Wait -PassThru
+          Write-Host "INSTALL_EXIT=$($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "installer exited with $($p.ExitCode)" }
+
+      - name: Verify installed payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
+          $app = Get-ChildItem $roots -Recurse -Filter '权聚.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $app) {
+            Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 30 | ForEach-Object { $_.FullName }
+            throw '权聚.exe not found after install'
+          }
+          Write-Host "INSTALLED_APP=$($app.FullName)"
+          $res = Join-Path $app.DirectoryName 'resources'
+          $checks = @(
+            'skills\document-batch-qa\SKILL.md',
+            'skills\idcard-merge-pdf\SKILL.md',
+            'skills\ocr-auto-rename\SKILL.md',
+            'python\python.exe',
+            'python\Lib\site-packages\requests',
+            'python\Lib\site-packages\pymupdf',
+            'python\Lib\site-packages\PIL',
+            'python\Lib\site-packages\openpyxl',
+            'runtime\versions.json',
+            'app.asar'
+          )
+          foreach ($rel in $checks) {
+            $full = Join-Path $res $rel
+            $ok = Test-Path $full
+            Write-Host "CHECK $rel = $ok"
+            if (-not $ok) { throw "missing installed resource: $rel" }
+          }
+
+      - name: Launch app and check it stays up
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $roots = @("$env:LOCALAPPDATA\Programs", $env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
+          $app = Get-ChildItem $roots -Recurse -Filter '权聚.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $p = Start-Process -FilePath $app.FullName -PassThru
+          Write-Host "LAUNCH_PID=$($p.Id)"
+          $deadline = (Get-Date).AddSeconds(90)
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            if ($p.HasExited) { break }
+          }
+          if ($p.HasExited) {
+            Write-Host "APP_EXITED code=$($p.ExitCode)"
+            $logs = Get-ChildItem "$env:APPDATA","$env:LOCALAPPDATA" -Recurse -Filter '*main.log' -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($logs) {
+              Write-Host "==== CRASH LOG $($logs.FullName) ===="
+              Get-Content $logs.FullName -Tail 80
+            } else {
+              Write-Host 'no main crash log found'
+            }
+            throw "app exited after install (code $($p.ExitCode))"
+          }
+          Write-Host 'APP_ALIVE after 90s'
+          # 启动成功即通过；凭证（模型 key）由用户后续填写，不影响安装/启动验证。
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
